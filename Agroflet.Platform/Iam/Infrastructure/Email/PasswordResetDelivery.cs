@@ -31,8 +31,31 @@ public class PasswordResetDelivery(IConfiguration config, IHostEnvironment envir
             var sender = config["Brevo:SenderEmail"];
             if (string.IsNullOrWhiteSpace(sender)) throw new InvalidOperationException("Brevo sender is not configured.");
             using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.brevo.com/v3/smtp/email");
-        using var client = new SmtpClient(config["Smtp:Host"], config.GetValue<int>("Smtp:Port", 587)) { EnableSsl = true, Credentials = new NetworkCredential(config["Smtp:User"], config["Smtp:Password"]) };
-        using var message = new MailMessage(config["Smtp:From"]!, email, "AgroFlet: recuperar contraseña", config["PasswordReset:FrontendUrl"] + "?token=" + Uri.EscapeDataString(token));
-        await client.SendMailAsync(message, ct); return null;
+            request.Headers.Add("api-key", apiKey);
+            request.Content = JsonContent.Create(new
+            {
+                sender = new { name = "AgroFlet", email = sender },
+                to = new[] { new { email } },
+                subject,
+                textContent = body
+            });
+            using var response = await EmailHttp.SendAsync(request, ct);
+            // Do not log the API key, reset token, email body or upstream response body.
+            if (!response.IsSuccessStatusCode)
+                throw new HttpRequestException("Transactional email provider rejected the request.", null, response.StatusCode);
+            return null;
+        }
+
+        // Retain the existing SMTP fallback for environments that allow it.
+        if (string.IsNullOrWhiteSpace(config["Smtp:Host"]) || string.IsNullOrWhiteSpace(config["Smtp:From"]))
+            throw new InvalidOperationException("Email delivery is not configured.");
+        using var client = new SmtpClient(config["Smtp:Host"], config.GetValue<int>("Smtp:Port", 587))
+        {
+            EnableSsl = true,
+            Credentials = new NetworkCredential(config["Smtp:User"], config["Smtp:Password"])
+        };
+        using var message = new MailMessage(config["Smtp:From"]!, email, subject, body);
+        await client.SendMailAsync(message, ct);
+        return null;
     }
 }
