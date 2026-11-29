@@ -26,3 +26,15 @@ services:
         sync: false
       - key: Mapbox__AccessToken
         sync: false
+
+        value: https://agroflet-frontend-application.vercel.app
+      - key: Cors__AllowedOrigins__1
+        value: https://agroflet.github.io
+      - key: PasswordReset__FrontendUrl
+        value: https://agroflet-frontend-application.vercel.app/iam/reset-password
+      - key: Mapbox__AccessToken
+        sync: false
+      - key: Brevo__ApiKey
+        sync: false
+      - key: Brevo__SenderEmail
+        sync: false
